@@ -1,4 +1,8 @@
-import os, random, re, aiofiles, time
+from time import time
+
+start = time()
+
+import os, random, re, aiofiles
 
 import simdjson, discord
 from discord.ext import commands
@@ -23,8 +27,6 @@ transitions: dict[str, list[str]] = {}
 names: dict[str, str]
 slurs: list[str] = []
 
-start = time.time_ns()
-
 with open("transitions/phrases.json", "r") as f:
   transitions = simdjson.load(f)
 print(f"{len(transitions)} phrase states loaded")
@@ -37,11 +39,10 @@ with open("Swear_20Words.txt", "r") as f:
   slurs = f.read().split("\n")
 print(f"{len(slurs)} naughty words loaded")
 
-end = time.time_ns()
-
-print(f"Loaded everything but the bot in {round((end-start)/1_000_000_000, 4)}s")
+end: float
 
 def add_transition(transition: str) -> None:
+  if not transition.strip(): return
   _t = transition.split("\n")
   t = []
   for j in _t:
@@ -50,12 +51,12 @@ def add_transition(transition: str) -> None:
   t = [x for x in t if x.lower() not in slurs]
   t = [x for x in t if not re.search(r"<.+>", x)]
   t = [x for x in t if not re.search(r"https?:/+", x.lower())]
-  print(f"\"{transition}\" {t}", end="\n\n")
+  print(f"\"{transition}\" {t}", end="\n")
   for i, st in enumerate(t):
-    if i != len(t) - 1:
-      if st.lower() == t[i+1].lower(): continue
-      if not transitions.get(st): transitions[st] = []
-      transitions[st].append(t[i+1])
+    n = t[0] if i == len(t) - 1 else t[i+1]
+    if st.lower() == n.lower(): continue
+    if not transitions.get(st): transitions[st] = []
+    transitions[st].append(n)
 
 def generate_phrase(word_count: int) -> str:
   c = ""
@@ -67,7 +68,7 @@ def generate_phrase(word_count: int) -> str:
       v = random.choice(transitions[c])
       c = v
       m2 += f"{v} "
-  except:
+  except IndexError:
     m2 = "(empty)"
 
   return m2
@@ -82,32 +83,47 @@ def generate_name(letter_count: int) -> str:
       v = random.choice(names[c])
       c = v
       m2 += v
-  except:
+  except IndexError:
     m2 = "john"
 
   return m2.title()
 
 @bot.event
 async def on_ready():
+  global end
   bot.owner_id = int(os.getenv("OWNER"))
   await bot.tree.sync()
   await bot.change_presence(activity=discord.CustomActivity(name=generate_phrase(10)))
   print(f"{bot.user.name} is ready")
 
+  end = time()
+  print(f"Loaded everything in {round(end-start, 4)}s")
 
-@bot.tree.command(name="ping", description="Shows how long I take to answer and some other things")
+
+@bot.tree.command(name="ping", description="Shows how long I take to answer (and some other things)")
 @discord.app_commands.describe(nerdy="Show extra debug info (default: False)")
 @discord.app_commands.allowed_installs(guilds=True, users=True)
 @discord.app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def ping(c: discord.Interaction, nerdy: bool = False):
   await c.response.defer()
-  m = f"Pong!\n:wireless: Latency: {round(bot.latency*1000, 2)}ms"
   a = 0
   for b in transitions:
     a += len(b)
+
+  e = discord.Embed(color = discord.Color.random(), title="Stats for nerds")
+  e.add_field(name=":wireless: Latency", value=f"{round(bot.latency*1000, 2)}ms")
+  e.add_field(name=":speech_balloon: Phrase states", value=len(transitions))
+  e.add_field(name=":speech_balloon: Phrase transitions", value=a)
+  e.add_field(name=":person: Name states", value=len(names))
+  e.add_field(name=":person: Name transitions", value="\n".join([f"{k}: {len(names[k])}" for k in names.keys()]))
+  e.add_field(name=":arrows_clockwise: Startup time", value=f"{round(end-start, 4)}s")
+
   if nerdy:
-    m += f"\n:speech_balloon: {len(transitions)} phrase states ({a} total transitions)\n:person: {len(names)} name states (Transitions: `{", ".join([f"{k}: {len(names[k])}" for k in names.keys()])}`)\n:arrows_clockwise: Loaded everything but the bot in {round((end-start)/1_000_000_000, 4)}s"
-  await c.followup.send(m)
+    await c.followup.send("Pong!", embed=e)
+  else:
+    await c.followup.send(f"Pong!\n:wireless: Latency: {round(bot.latency*1000, 2)}ms")
+
+
 
 trans = discord.app_commands.Group(name="transitions", description="Transitions and states related commands")
 

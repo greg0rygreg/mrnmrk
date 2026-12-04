@@ -1,3 +1,4 @@
 .env
 transitions/phrases.json
 list.txt
+test.py

@@ -18,7 +18,9 @@ https://discord.com/oauth2/authorize?client_id=1573727390507598015
 
 **`transitions text_train <file>`**: Adds \<file> as transitions
 
-**`generate [count]`**: Makes the bot talk using [count] words
+**`generate phrase [count]`**: Generates a phrase using [count] words
+
+**`generate name [count]`**: Generates a name using [count] letters
 
 **Mentioning the bot**: Makes the bot talk using 10-100 words
 
