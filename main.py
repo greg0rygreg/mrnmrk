@@ -25,6 +25,7 @@ bot = MerenusMarkov(command_prefix="m;", intents=discord.flags.Intents.all())
 
 transitions: dict[str, list[str]] = {}
 names: dict[str, str]
+names_alt: dict[str, str]
 slurs: list[str] = []
 
 with open("transitions/phrases.json", "r") as f:
@@ -33,7 +34,9 @@ print(f"{len(transitions)} phrase states loaded")
 
 with open("transitions/names.json", "r") as f:
   names = simdjson.load(f)
-print(f"{len(names)} name states loaded")
+with open("transitions/names_alt.json", "r") as f:
+  names_alt = simdjson.load(f)
+print(f"{len(names) + len(names_alt)} name states loaded")
 
 with open("Swear_20Words.txt", "r") as f:
   slurs = f.read().split("\n")
@@ -73,14 +76,15 @@ def generate_phrase(word_count: int) -> str:
 
   return m2
 
-def generate_name(letter_count: int) -> str:
+def generate_name(letter_count: int, alt: bool = False) -> str:
+  t_matrix = names if not alt else names_alt
   c = ""
   m2 = ""
   try:
     for i in range(letter_count):
-      while not transitions.get(c):
-        c = random.choice(list(names.keys()))
-      v = random.choice(names[c])
+      while not t_matrix.get(c):
+        c = random.choice(list(t_matrix.keys()))
+      v = random.choice(t_matrix[c])
       c = v
       m2 += v
   except IndexError:
@@ -115,7 +119,9 @@ async def ping(c: discord.Interaction, nerdy: bool = False):
   e.add_field(name=":speech_balloon: Phrase states", value=len(transitions))
   e.add_field(name=":speech_balloon: Phrase transitions", value=a)
   e.add_field(name=":person: Name states", value=len(names))
-  e.add_field(name=":person: Name transitions", value="\n".join([f"{k}: {len(names[k])}" for k in names.keys()]))
+  e.add_field(name=":person: Name transitions", value="\n".join([f"`{k}: {len(names[k])}`" for k in names.keys()]))
+  e.add_field(name=":person: Name states (alternate)", value=len(names_alt))
+  e.add_field(name=":person: Name transitions (alternate)", value="\n".join([f"`{k}: {len(names_alt[k])}`" for k in names_alt.keys()]))
   e.add_field(name=":arrows_clockwise: Startup time", value=f"{round(end-start, 4)}s")
 
   if nerdy:
@@ -203,11 +209,11 @@ async def genP(c: discord.Interaction, count: int = random.randint(10, 100)):
     await c.followup.send("Final message too long. Probably.")
 
 @generate.command(name="name", description="Generates a name using Markov chains")
-@discord.app_commands.describe(count="Letter count (default: 10)")
-async def genN(c: discord.Interaction, count: int = 10):
+@discord.app_commands.describe(count="Letter count (default: 10)", alternate="Use alternate transition matrix (default: False)")
+async def genN(c: discord.Interaction, count: int = 10, alternate: bool = False):
   await c.response.defer()
   try:
-    await c.followup.send(generate_name(count))
+    await c.followup.send(generate_name(count, alternate))
   except discord.HTTPException:
     await c.followup.send("Final message too long. Probably.")
 
